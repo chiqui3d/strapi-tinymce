@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, useRef} from 'react';
 import PropTypes from 'prop-types';
 import { isEmpty } from 'lodash';
 import { Button } from '@buffetjs/core';
@@ -16,6 +16,7 @@ const WysiwygWithErrors = ({
   value,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const savedSelection = useRef(null);
   let spacer = !isEmpty(inputDescription) ? (
     <div style={{ height: '.4rem' }} />
   ) : (
@@ -25,6 +26,16 @@ const WysiwygWithErrors = ({
   if (!noErrorsDescription && !isEmpty(errors)) {
     spacer = <div />;
   }
+  const handleSaveSelection = () => {
+    const activeEditor =
+      typeof window !== 'undefined' && window.tinymce
+        ? window.tinymce.activeEditor
+        : null;
+
+    savedSelection.current = activeEditor
+      ? activeEditor.selection.getBookmark(1, activeEditor)
+      : null;
+  };
   const handleToggle = () => setIsOpen(prev => !prev);
   const handleChange = data => {
     if (data.mime.includes('image') && typeof window !== 'undefined') {
@@ -33,11 +44,21 @@ const WysiwygWithErrors = ({
        * @example console.log(data);
        * @type {string}
        */
-      const imgTag = `<p><img src="${data.url}" alt="${data.alternativeText}"/></p>`;
-      window.tinymce.activeEditor.insertContent(imgTag);
-      const newValue = window.tinymce.activeEditor.getContent();
+      const activeEditor =
+        typeof window !== 'undefined' && window.tinymce
+          ? window.tinymce.activeEditor
+          : null;
 
-      onChange({ target: { name, value: newValue } });
+      if (activeEditor) {
+        activeEditor.focus();
+        if (savedSelection.current) {
+          activeEditor.selection.setBookmark(savedSelection.current, true);
+        }
+
+        const imgTag = `<p><img src="${data.url}" alt="${data.alternativeText}"/></p>`;
+        activeEditor.insertContent(imgTag);
+        onChange({ target: { name, value: activeEditor.getContent() } });
+      }
     }
     // Handle videos and other type of files by adding some code
 
@@ -54,7 +75,7 @@ const WysiwygWithErrors = ({
     >
       <Label htmlFor={name} message={label} style={{ marginBottom: 10 }} />
       <div>
-        <Button style={{lineHeight: '1', marginBottom: '16px'}} color="primary" onClick={handleToggle}>
+        <Button style={{lineHeight: '1', marginBottom: '16px'}} color="primary" onMouseDown={handleSaveSelection} onClick={handleToggle}>
           Media Library
         </Button>
       </div>
